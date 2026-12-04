@@ -1,0 +1,139 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#10151d">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="VIP Whale">
+<link rel="manifest" href="manifest.webmanifest">
+<title>VIP Whale OTC</title>
+<style>
+:root{color-scheme:dark;--bg:#090d12;--panel:#151c25;--line:#28313d;--muted:#9aa8b8;--gold:#f5c542;--green:#35c879;--red:#f16b78}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:#f3f6fa;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;padding:env(safe-area-inset-top) 14px calc(22px + env(safe-area-inset-bottom))}
+header{padding:22px 4px 16px;display:flex;justify-content:space-between;align-items:center}h1{font-size:23px;margin:0;color:var(--gold)}.sub{color:var(--muted);font-size:12px;margin-top:5px}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:18px;padding:15px;margin:10px 0}
+label{display:block;color:var(--muted);font-size:13px;margin:0 0 7px}
+select,input,button{font:inherit}select,input{width:100%;background:#0d131b;color:#fff;border:1px solid var(--line);border-radius:11px;padding:12px;min-height:45px}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:10px}.signal{padding:17px;border-radius:15px;text-align:center;font-weight:800;font-size:25px}.buy{background:#123c2c;color:#60e69b}.sell{background:#48232a;color:#ff9ca6}.wait{background:#302b18;color:#f5d36d}
+button{border:0;border-radius:12px;padding:13px 15px;background:var(--gold);color:#171717;font-weight:750;width:100%;margin-top:10px}
+button.secondary{background:#222d39;color:#fff;border:1px solid #354253}
+small,.muted{color:var(--muted)}.row{display:flex;justify-content:space-between;gap:12px;padding:9px 0;border-bottom:1px solid var(--line)}.row:last-child{border:0}
+.notice{font-size:12px;line-height:1.7;color:#d5c58e}.history{font-size:13px;max-height:190px;overflow:auto}
+footer{text-align:center;color:#778596;font-size:11px;padding:18px 0}
+</style>
+</head>
+<body>
+<header><div><h1>👑 VIP WHALE</h1><div class="sub">OTC SIGNALS · نسخة iPhone التجريبية</div></div><div>🐋</div></header>
+
+<section class="card">
+ <div class="grid">
+  <div><label for="pair">زوج OTC</label><select id="pair"><option>EUR/USD OTC</option><option>GBP/USD OTC</option><option>USD/JPY OTC</option><option>AUD/USD OTC</option><option>USD/CAD OTC</option></select></div>
+  <div><label for="mode">الاستراتيجية</label><select id="mode"><option value="trap">OTC Fakeout Trap</option><option value="breakout">Clean Breakout</option></select></div>
+  <div><label for="expiry">مدة الصفقة (شموع)</label><select id="expiry"><option>1</option><option selected>2</option><option>3</option><option>5</option></select></div>
+  <div><label for="frame">فريم البيانات</label><select id="frame"><option value="1m" selected>1 دقيقة</option></select></div>
+ </div>
+</section>
+
+<section class="card">
+ <label>الإشارة الحالية</label>
+ <div id="signal" class="signal wait">بانتظار بيانات الشموع</div>
+ <div class="row"><span class="muted">الزوج</span><b id="pairView">EUR/USD OTC</b></div>
+ <div class="row"><span class="muted">Stochastic %K / %D</span><b id="stoch">—</b></div>
+ <div class="row"><span class="muted">المقاومة / الدعم</span><b id="levels">—</b></div>
+ <div class="row"><span class="muted">آخر تحديث</span><b id="updated">—</b></div>
+</section>
+
+<section class="card">
+ <h3 style="margin:0 0 8px">إدخال بيانات الشموع</h3>
+ <p class="muted" style="font-size:12px;line-height:1.7;margin-top:0">استورد ملف CSV يحتوي أعمدة: time, open, high, low, close. يلزم بيانات دقيقة 1m، ويفضل 5m أيضاً لتحسين مستويات الدعم والمقاومة. لا يوجد اتصال حي بـ Quotex في هذه النسخة.</p>
+ <input id="csv" type="file" accept=".csv,text/csv">
+ <button id="analyze">تحليل الشموع</button>
+ <button class="secondary" id="clear">مسح البيانات</button>
+ <div id="status" class="muted" style="font-size:12px;margin-top:10px">لم يتم تحميل أي بيانات.</div>
+</section>
+
+<section class="card">
+ <h3 style="margin:0 0 8px">سجل الإشارات</h3>
+ <div id="history" class="history muted">لا توجد إشارات بعد.</div>
+</section>
+
+<section class="card notice">
+ <b>تنبيه مهم:</b> هذه نسخة أولية للاختبار وليست توصية مالية. لا تنفذ صفقات حقيقية بناءً على إشاراتها. أسعار OTC لدى الوسيط قد تختلف عن أي مزود بيانات خارجي، ولا يمكن تأكيد المطابقة دون مصدر رسمي/موثوق وبيانات متزامنة. نتائج الاختبار لا تضمن الربح.
+</section>
+<footer>VIP Whale OTC · iPhone PWA prototype</footer>
+
+<script>
+let candles=[], signals=[];
+const $=id=>document.getElementById(id);
+$("pair").addEventListener("change",()=> $("pairView").textContent=$("pair").value);
+$("csv").addEventListener("change", async e=>{
+ const f=e.target.files[0]; if(!f)return;
+ const text=await f.text();
+ try{candles=parseCSV(text);$("status").textContent=`تم تحميل ${candles.length} شمعة.`;}
+ catch(err){$("status").textContent="تعذر قراءة CSV: "+err.message;candles=[];}
+});
+function parseCSV(txt){
+ const lines=txt.trim().split(/\r?\n/); if(lines.length<20)throw Error("الملف قصير جداً");
+ const head=lines[0].toLowerCase().split(",").map(x=>x.trim());
+ const idx=n=>head.indexOf(n);
+ for(const n of ["open","high","low","close"])if(idx(n)<0)throw Error("تأكد من وجود الأعمدة open, high, low, close");
+ return lines.slice(1).map((l,i)=>{const a=l.split(",");return {time:a[idx("time")]||String(i),open:+a[idx("open")],high:+a[idx("high")],low:+a[idx("low")],close:+a[idx("close")]};})
+ .filter(c=>[c.open,c.high,c.low,c.close].every(Number.isFinite));
+}
+function sma(a,n,i){if(i+1<n)return null;let s=0;for(let j=i-n+1;j<=i;j++)s+=a[j];return s/n;}
+function stochAt(i){
+ const n=14;if(i<n-1)return null;let hh=-Infinity,ll=Infinity;
+ for(let j=i-n+1;j<=i;j++){hh=Math.max(hh,candles[j].high);ll=Math.min(ll,candles[j].low);}
+ const raw=hh===ll?0:100*(candles[i].close-ll)/(hh-ll);
+ const raws=[];for(let x=Math.max(n-1,i-4);x<=i;x++){let h=-Infinity,l=Infinity;for(let j=x-n+1;j<=x;j++){h=Math.max(h,candles[j].high);l=Math.min(l,candles[j].low);}raws.push(h===l?0:100*(candles[x].close-l)/(h-l));}
+ const k=raws.length>=3?raws.slice(-3).reduce((a,b)=>a+b,0)/3:null;
+ // D = 3-period SMA of smoothed K, approximated from prior K values
+ const ks=[];for(let x=Math.max(n+1,i-6);x<=i;x++){let vals=[];for(let q=x-2;q<=x;q++){let h=-Infinity,l=Infinity;for(let j=q-n+1;j<=q;j++){h=Math.max(h,candles[j].high);l=Math.min(l,candles[j].low);}vals.push(h===l?0:100*(candles[q].close-l)/(h-l));}ks.push(vals.reduce((a,b)=>a+b,0)/3);}
+ const d=ks.length>=3?ks.slice(-3).reduce((a,b)=>a+b,0)/3:null;
+ return {k,d,kPrev:ks.length>1?ks[ks.length-2]:null};
+}
+function pivotLevels(i){
+ // Approximate 5m pivots from grouped 1m candles; 4 left, 2 right, latest confirmed pivot
+ const groups=[];for(let s=0;s<=i;s+=5){const g=candles.slice(s,Math.min(s+5,i+1));if(g.length===5)groups.push({high:Math.max(...g.map(x=>x.high)),low:Math.min(...g.map(x=>x.low)),close:g[4].close});}
+ let res=null,sup=null;
+ for(let p=4;p<groups.length-2;p++){
+  const g=groups[p];if(groups.slice(p-4,p).every(x=>g.high>x.high)&&groups.slice(p+1,p+3).every(x=>g.high>=x.high))res=g.high;
+  if(groups.slice(p-4,p).every(x=>g.low<x.low)&&groups.slice(p+1,p+3).every(x=>g.low<=x.low))sup=g.low;
+ }
+ const recent=candles.slice(Math.max(0,i-25),i);
+ return {res:res??Math.max(...recent.map(x=>x.high)),sup:sup??Math.min(...recent.map(x=>x.low))};
+}
+function analyze(){
+ if(candles.length<35){$("status").textContent="نحتاج 35 شمعة على الأقل للتحليل.";return;}
+ signals=[];let last=null;
+ for(let i=30;i<candles.length;i++){
+  const c=candles[i],p=candles[i-1],s=stochAt(i);if(!s||s.d===null)continue;
+  const lv=pivotLevels(i),prev=stochAt(i-1);if(!prev)continue;
+  const ob=(s.k>=80||prev.k>=80)&&s.k<s.d&&s.k<prev.k;
+  const os=(s.k<=20||prev.k<=20)&&s.k>s.d&&s.k>prev.k;
+  const up=s.k>s.d&&s.k>prev.k&&s.k<85, dn=s.k<s.d&&s.k<prev.k&&s.k>15;
+  const trapCall=(c.low<=lv.sup||p.low<=lv.sup)&&c.close>lv.sup&&c.close>c.open&&os;
+  const trapPut=(c.high>=lv.res||p.high>=lv.res)&&c.close<lv.res&&c.close<c.open&&ob;
+  const breakCall=c.close>lv.res&&p.close<=lv.res&&c.close>c.open&&up;
+  const breakPut=c.close<lv.sup&&p.close>=lv.sup&&c.close<c.open&&dn;
+  const mode=$("mode").value,call=mode==="trap"?trapCall:breakCall,put=mode==="trap"?trapPut:breakPut;
+  if(call||put){last={side:call?"BUY / CALL":"SELL / PUT",index:i,price:c.close,time:c.time,k:s.k,d:s.d,res:lv.res,sup:lv.sup};signals.push(last);}
+ }
+ const end=candles.length-1,s=stochAt(end),lv=pivotLevels(end);
+ $("stoch").textContent=s?`${s.k.toFixed(1)} / ${s.d?.toFixed(1)??"—"}`:"—";
+ $("levels").textContent=`${lv.res.toFixed(5)} / ${lv.sup.toFixed(5)}`;
+ $("updated").textContent=new Date().toLocaleTimeString();
+ $("pairView").textContent=$("pair").value;
+ const box=$("signal");
+ if(last){box.textContent=last.side;box.className="signal "+(last.side.startsWith("BUY")?"buy":"sell");}
+ else{box.textContent="لا توجد إشارة مؤكدة";box.className="signal wait";}
+ $("history").innerHTML=signals.slice(-20).reverse().map(x=>`<div class="row"><span>${x.side}</span><span>${String(x.time).replaceAll("<","&lt;")}</span><b>${x.price}</b></div>`).join("")||"لا توجد إشارات في البيانات المستوردة.";
+ $("status").textContent=`تم تحليل ${candles.length} شمعة؛ عدد الإشارات: ${signals.length}.`;
+}
+$("analyze").onclick=analyze;
+$("clear").onclick=()=>{candles=[];signals=[];$("csv").value="";$("status").textContent="تم مسح البيانات.";$("signal").textContent="بانتظار بيانات الشموع";$("signal").className="signal wait";$("history").textContent="لا توجد إشارات بعد.";$("stoch").textContent="—";$("levels").textContent="—";};
+if("serviceWorker" in navigator)window.addEventListener("load",()=>navigator.serviceWorker.register("./sw.js").catch(()=>{}));
+</script>
+</body></html>
